@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SECURE ACCESS // ANIL SYSTEMS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#05080a;
+    --panel:#0a1012;
+    --line:#12312a;
+    --green:#4ade80;
+    --green-dim:#2f7a58;
+    --amber:#e8c07d;
+    --rose:#ff6f91;
+    --rose-dim:#8a3a52;
+    --text:#c9f5da;
+    --text-dim:#5f8f77;
+    --error:#ff5c5c;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse at 50% -10%, #0d1a17 0%, var(--bg) 55%);
+    color:var(--text);
+    font-family:'JetBrains Mono', monospace;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    padding:24px;
+    overflow-x:hidden;
+  }
+
+  /* scanline / crt overlay */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.018) 0px,
+      rgba(255,255,255,0.018) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events:none;
+    z-index:50;
+    mix-blend-mode:overlay;
+  }
+  body::after{
+    content:"";
+    position:fixed; inset:0;
+    background:radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%);
+    pointer-events:none;
+    z-index:49;
+  }
+
+  .terminal-shell{
+    width:100%;
+    max-width:680px;
+    background:linear-gradient(180deg, #0b1412, #060a09);
+    border:1px solid var(--line);
+    border-radius:10px;
+    box-shadow:
+      0 0 0 1px rgba(74,222,128,0.05),
+      0 20px 60px -20px rgba(0,0,0,0.8),
+      0 0 80px -20px rgba(74,222,128,0.08);
+    overflow:hidden;
+    position:relative;
+  }
+
+  .titlebar{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:10px 14px;
+    background:#081210;
+    border-bottom:1px solid var(--line);
+  }
+  .dot{width:9px;height:9px;border-radius:50%;background:#2a3b36;}
+  .dot.red{background:#7a3838;}
+  .dot.amber{background:#7a6a38;}
+  .dot.grn{background:#387a4d;}
+  .titlebar span.label{
+    margin-left:8px;
+    font-size:11px;
+    letter-spacing:0.12em;
+    color:var(--text-dim);
+    text-transform:uppercase;
+  }
+
+  .screen{
+    padding:28px 26px 26px;
+    min-height:420px;
+    display:flex;
+    flex-direction:column;
+    justify-content:flex-start;
+    gap:2px;
+  }
+
+  .line{
+    line-height:1.65;
+    font-size:14.5px;
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  .line.dim{color:var(--text-dim);}
+  .line.heart{color:var(--rose);}
+  .line.amber{color:var(--amber);}
+  .line.error{color:var(--error);}
+  .line.ascii{
+    color:var(--green);
+    font-size:13px;
+    letter-spacing:1px;
+  }
+  .line.big{
+    font-family:'Press Start 2P', monospace;
+    font-size:12px;
+    line-height:2;
+    color:var(--green);
+    letter-spacing:2px;
+  }
+  .cursor{
+    display:inline-block;
+    width:8px;
+    height:14px;
+    background:var(--green);
+    margin-left:2px;
+    animation:blink 0.9s steps(1) infinite;
+    vertical-align:-2px;
+  }
+  @keyframes blink{50%{opacity:0;}}
+
+  .btn-row{
+    display:flex;
+    gap:12px;
+    margin-top:18px;
+    flex-wrap:wrap;
+  }
+  button{
+    font-family:'JetBrains Mono', monospace;
+    background:transparent;
+    color:var(--green);
+    border:1px solid var(--green-dim);
+    padding:9px 20px;
+    font-size:13px;
+    letter-spacing:0.08em;
+    border-radius:4px;
+    cursor:pointer;
+    transition:all .15s ease;
+  }
+  button:hover{
+    background:rgba(74,222,128,0.1);
+    border-color:var(--green);
+    transform:translateY(-1px);
+  }
+  button:active{transform:translateY(0);}
+  button.rose{color:var(--rose); border-color:var(--rose-dim);}
+  button.rose:hover{background:rgba(255,111,145,0.1); border-color:var(--rose);}
+  button.ghost{color:var(--text-dim); border-color:#1c2b26;}
+
+  .input-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-top:20px;
+    border-top:1px dashed var(--line);
+    padding-top:16px;
+  }
+  .input-row .prompt{color:var(--green); font-size:14px;}
+  .input-row input{
+    flex:1;
+    background:#081110;
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:'JetBrains Mono', monospace;
+    font-size:14px;
+    padding:9px 12px;
+    border-radius:4px;
+    outline:none;
+    letter-spacing:0.03em;
+  }
+  .input-row input:focus{border-color:var(--green-dim);}
+  .input-row button{padding:9px 16px;}
+
+  .filelist{
+    margin-top:16px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .file{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:11px 14px;
+    border:1px solid var(--line);
+    border-radius:6px;
+    background:rgba(74,222,128,0.02);
+    cursor:pointer;
+    transition:all .15s ease;
+    font-size:14px;
+  }
+  .file:hover{border-color:var(--green-dim); background:rgba(74,222,128,0.06);}
+  .file .icon{font-size:16px;}
+  .file .name{flex:1;}
+  .file .tag{font-size:10px; color:var(--text-dim); letter-spacing:0.08em;}
+  .file.locked{border-color:var(--rose-dim);}
+  .file.locked:hover{border-color:var(--rose);}
+
+  .backbar{
+    margin-top:18px;
+  }
+
+  .progressbar{
+    font-family:monospace;
+    color:var(--green);
+    letter-spacing:1px;
+    font-size:14px;
+  }
+
+  .footer-hint{
+    margin-top:auto;
+    padding-top:18px;
+    font-size:11px;
+    color:var(--text-dim);
+    letter-spacing:0.05em;
+    border-top:1px solid var(--line);
+    display:flex;
+    justify-content:space-between;
+  }
+
+  .final-date{
+    text-align:center;
+    margin:22px 0;
+    font-family:'Press Start 2P', monospace;
+    color:var(--rose);
+    font-size:20px;
+    letter-spacing:3px;
+    text-shadow:0 0 18px rgba(255,111,145,0.5);
+  }
+  .rule{
+    color:var(--text-dim);
+    text-align:center;
+    letter-spacing:4px;
+  }
+
+  .sysmsg{
+    position:fixed;
+    bottom:20px; right:20px;
+    background:#081110;
+    border:1px solid var(--green-dim);
+    border-radius:8px;
+    padding:14px 18px;
+    font-size:12px;
+    max-width:260px;
+    box-shadow:0 10px 40px -10px rgba(0,0,0,0.7);
+    opacity:0;
+    transform:translateY(12px);
+    transition:all .5s ease;
+    z-index:100;
+  }
+  .sysmsg.show{opacity:1; transform:translateY(0);}
+  .sysmsg .t{color:var(--green); font-weight:600; letter-spacing:0.08em; margin-bottom:6px;}
+  .sysmsg .r{color:var(--text-dim);}
+
+  .heartbeat{
+    display:inline-block;
+    animation:beat 1.4s ease-in-out infinite;
+  }
+  @keyframes beat{
+    0%,100%{transform:scale(1);}
+    15%{transform:scale(1.25);}
+    30%{transform:scale(1);}
+  }
+
+  @media (max-width:520px){
+    .screen{padding:20px 16px;}
+    .line.big{font-size:10px;}
+    .final-date{font-size:15px; letter-spacing:2px;}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .cursor{animation:none;}
+    .heartbeat{animation:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="terminal-shell">
+  <div class="titlebar">
+    <span class="dot red"></span><span class="dot amber"></span><span class="dot grn"></span>
+    <span class="label">anil_systems // secure_channel</span>
+  </div>
+  <div class="screen" id="screen"></div>
+</div>
+
+<div class="sysmsg" id="sysmsg">
+  <div class="t">SYSTEM MESSAGE</div>
+  <div class="r">Mission Status: <span style="color:var(--green)">Completed ✔</span></div>
+  <div class="r">Smile Status: <span style="color:var(--rose)">Hopefully... Activated 😊</span></div>
+</div>
+
+<script>
+const screen = document.getElementById('screen');
+const sysmsg = document.getElementById('sysmsg');
+
+function el(tag, cls, html){
+  const e = document.createElement(tag);
+  if(cls) e.className = cls;
+  if(html !== undefined) e.innerHTML = html;
+  return e;
+}
+
+// type out a single line of text into a target element
+function typeLine(target, text, speed=16){
+  return new Promise(resolve=>{
+    let i = 0;
+    const cursor = el('span','cursor');
+    target.appendChild(cursor);
+    const timer = setInterval(()=>{
+      if(i < text.length){
+        cursor.insertAdjacentText('beforebegin', text[i]);
+        i++;
+      } else {
+        clearInterval(timer);
+        cursor.remove();
+        resolve();
+      }
+    }, speed);
+  });
+}
+
+// print a block of lines sequentially, each as its own <div class="line ...">
+async function printLines(lines, opts={}){
+  const {clear=false, gap=90, speed=16} = opts;
+  if(clear) screen.innerHTML = '';
+  for(const l of lines){
+    const div = el('div', 'line ' + (l.cls||''));
+    screen.appendChild(div);
+    await typeLine(div, l.text, l.speed || speed);
+    await sleep(gap);
+  }
+}
+
+function sleep(ms){ return new Promise(r=>setTimeout(r, ms)); }
+
+function addNode(node){ screen.appendChild(node); return node; }
+
+function scrollBottom(){ window.scrollTo(0, document.body.scrollHeight); }
+
+// ---------- SCREEN 1: BOOT ----------
+async function bootSequence(){
+  await printLines([
+    {text:'████████████████████████████', cls:'ascii'},
+    {text:'', },
+    {text:'      SECURE ACCESS', cls:'big'},
+    {text:'', },
+    {text:'████████████████████████████', cls:'ascii'},
+  ], {clear:true, gap:120, speed:6});
+
+  await sleep(300);
+  await printLines([
+    {text:'Connecting...', cls:'dim'},
+  ], {gap:500});
+  await printLines([
+    {text:'Connection Established ✓', cls:''},
+  ], {gap:300});
+  await printLines([
+    {text:'AI Security System Online...', cls:'dim'},
+  ], {gap:500});
+  await printLines([
+    {text:'--------------------------------', cls:'dim'},
+  ], {gap:400, speed:4});
+
+  await printLines([
+    {text:'AI:', cls:'amber'},
+    {text:''},
+    {text:"Hello... 😊", cls:''},
+    {text:''},
+    {text:"If you're reading this,", cls:''},
+    {text:"there's a good chance your name is", cls:''},
+    {text:'Priya Jiii.', cls:'heart'},
+    {text:''},
+    {text:'Am I right?', cls:''},
+  ], {gap:200});
+
+  const row = addNode(el('div','btn-row'));
+  const yes = el('button', '', 'YES');
+  const no = el('button', 'ghost', 'NO');
+  row.appendChild(yes); row.appendChild(no);
+  scrollBottom();
+
+  yes.onclick = ()=>{ row.remove(); afterYes(); };
+  no.onclick = ()=>{ row.remove(); afterNo(); };
+}
+
+async function afterNo(){
+  await printLines([
+    {text:''},
+    {text:'AI:', cls:'amber'},
+    {text:''},
+    {text:'Hm. Curious.', cls:'dim'},
+    {text:'The signal says otherwise...', cls:'dim'},
+    {text:''},
+    {text:"Let's pretend that didn't happen.", cls:''},
+  ], {gap:200});
+  const row = addNode(el('div','btn-row'));
+  const retry = el('button','', 'ACTUALLY, YES');
+  row.appendChild(retry);
+  scrollBottom();
+  retry.onclick = ()=>{ row.remove(); afterYes(); };
+}
+
+async function afterYes(){
+  await printLines([
+    {text:''},
+    {text:'AI:', cls:'amber'},
+    {text:''},
+    {text:'Good...', cls:''},
+    {text:''},
+    {text:'I was expecting you.', cls:''},
+    {text:''},
+    {text:'Anil left something here.', cls:''},
+    {text:'He said...', cls:''},
+    {text:''},
+    {text:'"Only one person should see this."', cls:'dim'},
+    {text:''},
+    {text:'I suppose that\'s you.', cls:'heart'},
+  ], {gap:180});
+  await sleep(300);
+  await printLines([
+    {text:''},
+    {text:'AI:', cls:'amber'},
+    {text:''},
+    {text:'Before I can reveal anything...', cls:''},
+    {text:'I need to verify', cls:''},
+    {text:"that you're the right person.", cls:''},
+    {text:''},
+    {text:'Are you ready?', cls:''},
+  ], {gap:180});
+  const row = addNode(el('div','btn-row'));
+  const start = el('button','', 'START MISSION');
+  row.appendChild(start);
+  scrollBottom();
+  start.onclick = ()=>{ row.remove(); passwordLevel(); };
+}
+
+// ---------- SCREEN 2: PASSWORD ----------
+async function passwordLevel(){
+  await printLines([
+    {text:'LEVEL 1', cls:'amber'},
+    {text:''},
+    {text:'Every secure system', cls:''},
+    {text:'needs authentication.', cls:''},
+    {text:''},
+    {text:'Hint:', cls:'dim'},
+    {text:'The password', cls:'dim'},
+    {text:'is the name of', cls:'dim'},
+    {text:'the person who created this mission.', cls:'dim'},
+  ], {clear:true, gap:180});
+
+  const row = addNode(el('div','input-row'));
+  row.innerHTML = `<span class="prompt">Password:</span>`;
+  const input = el('input');
+  input.setAttribute('type','text');
+  input.setAttribute('autocomplete','off');
+  input.setAttribute('placeholder', '_________');
+  const btn = el('button','', 'ENTER');
+  row.appendChild(input); row.appendChild(btn);
+  scrollBottom();
+  input.focus();
+
+  const errDiv = el('div', 'line error');
+  screen.appendChild(errDiv);
+
+  async function attempt(){
+    const val = input.value.trim().toLowerCase();
+    if(val === 'anil'){
+      row.remove();
+      errDiv.remove();
+      accessGranted();
+    } else {
+      errDiv.textContent = '';
+      await typeLine(errDiv, 'ACCESS DENIED — try again.', 14);
+      input.value='';
+      input.focus();
+    }
+  }
+  btn.onclick = attempt;
+  input.addEventListener('keydown', e=>{ if(e.key==='Enter') attempt(); });
+}
+
+async function accessGranted(){
+  await printLines([
+    {text:'ACCESS GRANTED', cls:'big'},
+    {text:''},
+    {text:'Welcome back,', cls:''},
+    {text:'Priya Jiii.', cls:'heart'},
+    {text:''},
+    {text:'Your curiosity has been verified.', cls:''},
+    {text:''},
+    {text:'Loading mission...', cls:'dim'},
+  ], {clear:true, gap:220});
+  await sleep(500);
+  bootAnimation();
+}
+
+// ---------- BOOT ANIMATION ----------
+async function bootAnimation(){
+  screen.innerHTML = '';
+  const steps = [
+    'Loading Memories...',
+    'Decrypting Feelings...',
+    'Finding Secret File...',
+    'Almost There...',
+    'Done.'
+  ];
+  for(const s of steps){
+    const div = el('div','line dim');
+    screen.appendChild(div);
+    await typeLine(div, s, 20);
+    await sleep(650);
+  }
+  await sleep(400);
+  missionFiles();
+}
+
+// ---------- MISSION FILES ----------
+async function missionFiles(){
+  await printLines([
+    {text:'Mission Files', cls:'amber'},
+  ], {clear:true, gap:150});
+
+  const list = addNode(el('div','filelist'));
+  const diary = el('div','file');
+  diary.innerHTML = `<span class="icon">📄</span><span class="name">diary.txt</span><span class="tag">readable</span>`;
+  const future = el('div','file');
+  future.innerHTML = `<span class="icon">📄</span><span class="name">future.txt</span><span class="tag">readable</span>`;
+  const bday = el('div','file locked');
+  bday.innerHTML = `<span class="icon">🔒</span><span class="name">birthday.enc</span><span class="tag">locked</span>`;
+  list.appendChild(diary); list.appendChild(future); list.appendChild(bday);
+  scrollBottom();
+
+  diary.onclick = ()=> openFile('diary');
+  future.onclick = ()=> openFile('future');
+  bday.onclick = ()=> openEncrypted();
+}
+
+async function openFile(which){
+  screen.innerHTML = '';
+  if(which === 'diary'){
+    await printLines([
+      {text:'📄 diary.txt', cls:'amber'},
+      {text:''},
+      {text:'Diary Entry #261', cls:'dim'},
+      {text:''},
+      {text:'I wondered...', cls:''},
+      {text:''},
+      {text:'Would someone actually spend', cls:''},
+      {text:'their time solving', cls:''},
+      {text:'a tiny mystery...', cls:''},
+      {text:''},
+      {text:'just to know', cls:''},
+      {text:'one important date?', cls:''},
+      {text:''},
+      {text:'Looks like', cls:''},
+      {text:'someone did. 🙂', cls:'heart'},
+      {text:''},
+      {text:'Interesting...', cls:'dim'},
+    ], {gap:160});
+  } else {
+    await printLines([
+      {text:'📄 future.txt', cls:'amber'},
+      {text:''},
+      {text:'Future Checklist', cls:'dim'},
+      {text:''},
+      {text:'✔ Build cool things', cls:''},
+      {text:'✔ Learn every day', cls:''},
+      {text:'✔ Travel', cls:''},
+      {text:'□ Celebrate one birthday', cls:''},
+      {text:'   with someone', cls:''},
+      {text:'   who cared enough', cls:''},
+      {text:'   to find it. ❤️', cls:'heart'},
+    ], {gap:160});
+  }
+  const back = addNode(el('div','backbar'));
+  const btn = el('button','ghost','← BACK TO FILES');
+  back.appendChild(btn);
+  scrollBottom();
+  btn.onclick = ()=> missionFiles();
+}
+
+// ---------- ENCRYPTED FILE / PUZZLE ----------
+let hintStage = 0;
+async function openEncrypted(){
+  hintStage = 0;
+  await printLines([
+    {text:'🔒 Encrypted File', cls:'amber'},
+    {text:''},
+    {text:'Encryption Level: AES-256', cls:'dim'},
+    {text:'Status: LOCKED', cls:'error'},
+    {text:''},
+    {text:'Day:    11010₂', cls:''},
+    {text:'Month:  B₁₆', cls:''},
+    {text:''},
+    {text:"Need help? Type 'hint'.", cls:'dim'},
+  ], {clear:true, gap:180});
+
+  const hintZone = addNode(el('div',''));
+
+  const row = addNode(el('div','input-row'));
+  row.innerHTML = `<span class="prompt">></span>`;
+  const input = el('input');
+  input.setAttribute('placeholder', "try a date, or type 'hint'");
+  input.setAttribute('autocomplete','off');
+  const btn = el('button','','SEND');
+  row.appendChild(input); row.appendChild(btn);
+
+  const back = addNode(el('div','backbar'));
+  const backBtn = el('button','ghost','← BACK TO FILES');
+  back.appendChild(backBtn);
+  backBtn.onclick = ()=> missionFiles();
+
+  scrollBottom();
+  input.focus();
+
+  function normalize(s){
+    return s.toLowerCase().replace(/[^a-z0-9]/g,'');
+  }
+  const answers = ['2611','26november','november26','1126'];
+
+  async function handle(){
+    const raw = input.value.trim();
+    if(!raw) return;
+    input.value='';
+    const val = raw.toLowerCase();
+
+    if(val === 'hint'){
+      hintStage = Math.min(hintStage+1, 3);
+      const div = el('div','line amber');
+      hintZone.appendChild(div);
+      let text;
+      if(hintStage===1) text = "Hint #1 — Computers understand Binary. Humans understand Decimal. Translate the language. 😉";
+      else if(hintStage===2) text = "Hint #2 — Letters can also represent numbers. Think Hexadecimal. B isn't just a letter.";
+      else text = "Hint #3 — One clue becomes 26. The other becomes 11. You're almost there. 🙂";
+      await typeLine(div, text, 14);
+      scrollBottom();
+      return;
+    }
+
+    if(val === 'hug'){
+      await hugSequence(hintZone);
+      return;
+    }
+
+    if(val === 'love'){
+      const div = el('div','line error');
+      hintZone.appendChild(div);
+      await typeLine(div, 'ACCESS DENIED — Reason: Feelings cannot be decrypted. They can only be understood. ❤️', 14);
+      scrollBottom();
+      return;
+    }
+
+    if(answers.includes(normalize(val))){
+      row.remove();
+      back.remove();
+      await decryptAndReveal();
+    } else {
+      const div = el('div','line error');
+      hintZone.appendChild(div);
+      await typeLine(div, "Incorrect. Not decrypted. Try again, or type 'hint'.", 14);
+      scrollBottom();
+    }
+  }
+
+  btn.onclick = handle;
+  input.addEventListener('keydown', e=>{ if(e.key==='Enter') handle(); });
+}
+
+async function hugSequence(container){
+  const lines = [
+    'Preparing Virtual Hug...',
+    'Connecting...',
+    'Signal Locked...',
+    'Sending...',
+    '🤗',
+    'Virtual Hug Delivered ❤️',
+    'Status: SUCCESS',
+    "One day... I'd rather deliver this in person."
+  ];
+  for(const l of lines){
+    const div = el('div', 'line ' + (l.includes('❤️')?'heart':'dim'));
+    container.appendChild(div);
+    await typeLine(div, l, 16);
+    await sleep(350);
+  }
+  scrollBottom();
+}
+
+// ---------- FINAL REVEAL ----------
+async function decryptAndReveal(){
+  await printLines([
+    {text:'Decrypting...', cls:'dim'},
+  ], {clear:true, gap:400});
+
+  // progress bar
+  const bar = addNode(el('div','progressbar'));
+  let filled = '';
+  for(let i=0;i<10;i++){
+    filled += '█';
+    bar.textContent = filled + '░'.repeat(10-filled.length);
+    await sleep(160);
+  }
+  await sleep(300);
+
+  await printLines([
+    {text:'Success...', cls:''},
+    {text:'Memory Located...', cls:'dim'},
+    {text:'Opening Secret...', cls:'dim'},
+  ], {gap:400});
+
+  await sleep(500);
+  screen.innerHTML='';
+
+  await printLines([
+    {text:'❤️', cls:'heart'},
+    {text:''},
+    {text:'Hello Priya Jiii...', cls:'heart'},
+    {text:''},
+    {text:"If you've reached here...", cls:''},
+    {text:"you've done something", cls:''},
+    {text:'very few people would.', cls:''},
+    {text:''},
+    {text:'You were patient.', cls:''},
+    {text:'You were curious.', cls:''},
+    {text:'You never gave up.', cls:''},
+    {text:''},
+    {text:"And because of that...", cls:''},
+    {text:"you've unlocked", cls:''},
+    {text:'one of my favorite dates.', cls:''},
+  ], {gap:200});
+
+  addNode(el('div','rule','━━━━━━━━━━━━━━'));
+  addNode(el('div','final-date','26 NOVEMBER'));
+  addNode(el('div','rule','━━━━━━━━━━━━━━'));
+
+  await sleep(600);
+
+  await printLines([
+    {text:''},
+    {text:'If you remember this date...', cls:''},
+    {text:'and become', cls:''},
+    {text:'the first person', cls:''},
+    {text:'to wish me...', cls:''},
+    {text:''},
+    {text:"I'll know", cls:''},
+    {text:'this little mission', cls:''},
+    {text:'found the right person.', cls:'heart'},
+    {text:''},
+    {text:'— Anil', cls:'dim'},
+  ], {gap:220});
+
+  // persistent command box for hug / love easter eggs post-reveal
+  const zone = addNode(el('div',''));
+  const row = addNode(el('div','input-row'));
+  row.innerHTML = `<span class="prompt">></span>`;
+  const input = el('input');
+  input.setAttribute('placeholder', "type 'hug'...");
+  input.setAttribute('autocomplete','off');
+  const btn = el('button','','SEND');
+  row.appendChild(input); row.appendChild(btn);
+  scrollBottom();
+
+  async function handle(){
+    const val = input.value.trim().toLowerCase();
+    input.value='';
+    if(!val) return;
+    if(val === 'hug'){
+      await hugSequence(zone);
+    } else if(val === 'love'){
+      const div = el('div','line error');
+      zone.appendChild(div);
+      await typeLine(div, 'ACCESS DENIED — Reason: Feelings cannot be decrypted. They can only be understood. ❤️', 14);
+    } else {
+      const div = el('div','line dim');
+      zone.appendChild(div);
+      await typeLine(div, "Unknown command.", 14);
+    }
+    scrollBottom();
+  }
+  btn.onclick = handle;
+  input.addEventListener('keydown', e=>{ if(e.key==='Enter') handle(); });
+
+  // final system message toast
+  setTimeout(()=>{ sysmsg.classList.add('show'); }, 4000);
+}
+
+bootSequence();
+</script>
+</body>
+</html>
